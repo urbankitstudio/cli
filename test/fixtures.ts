@@ -1,8 +1,8 @@
-// Response shapes the CLI codes against, copied from the REAL handlers on branch
-// claude/hana-agent-first-v1 at commit 76df68dc: api/v1/plans.ts (publicPlans()
+// Response shapes the CLI codes against, copied from the REAL handlers at commit
+// 76df68dc: api/v1/plans.ts (publicPlans()
 // from src/lib/tiers.ts), api/v1/me.ts, api/v1/usage.ts, api/_lib/quota-peek.ts,
 // api/_lib/ratelimit.ts rateLimitedResponse, api/_lib/atlas-gate.ts funnel429 and
-// api/atlas/request.ts. Two v1 fix-ups are applied ahead of that branch:
+// api/atlas/request.ts. Two v1 fix-ups are applied ahead of that commit:
 // `requires_flag` is gone from /plans, and /usage carries `incomplete: true`
 // when the page cap is hit.
 
