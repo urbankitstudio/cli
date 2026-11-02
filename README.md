@@ -76,13 +76,16 @@ uks --version
   spells this out, and the human output adds a `Pagination` row.
 - **lookup** works without a key at the anonymous per-IP limit. With a key, the key's quota applies and each
   call counts one unit, except a call for a county we do not serve (one the atlas lacks, or one with no public
-  parcel endpoint) and a call that fails on our side (a 5xx answer), whose unit is credited back. A miss (`matched: false`) or a county the atlas lacks
+  parcel endpoint), a call that fails on our side (a 5xx answer), and a call for a county whose own server our
+  liveness probe reads as down, whose unit is credited back, best-effort. A miss (`matched: false`) or a county the atlas lacks
   (`atlas_indexed: false`) is a normal answer, exit 0. Each endpoint in the answer carries the same `pagination`,
   `max_record_count` and `search_note` as `county`, and the human output prints the `Pagination` row for a layer
   that refuses it. For a county we do not serve, the human output prints the answer's `coverage` block: why, the
   county office, the county's own data product when it sells one, and the `request-county` command. For a county
-  that is paused (its terms or a law forbid paid use), the call is not billed and the human output prints what is
-  paused, why, the terms it rests on, since when, the county office and the free county page.
+  that is paused (its terms or a law forbid paid use), pay-as-you-go does not meter the call, and a plan or free
+  key's unit is credited back best-effort: the answer's message says when that credit failed or could not be
+  confirmed, and the CLI prints the message as sent. The human output also prints what is paused, why, the terms
+  it rests on, since when, the county office and the free county page.
   On a pay-as-you-go key, a 402 whose billing could not be confirmed prints an `operation_id` (and puts it
   in the `--json` error document). Retry the same address with `--op '<operation_id>'` within 20 hours of the
   original request: that retry is never billed twice, and a retry without it is billed as a new lookup. The
