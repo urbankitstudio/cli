@@ -22,6 +22,20 @@ function planStatus(p: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+/**
+ * A plan's trial, with the two things `trial_days` alone leaves out: the lower
+ * daily limit while the trial runs (`trial_daily_limit`) and that the trial has
+ * terms (`trial_terms`, printed once under the table). Both are the server's
+ * number and sentence; a server that sends neither prints as before.
+ */
+function trialNote(p: Record<string, unknown>): string | undefined {
+  if (typeof p.trial_days !== "number" || p.trial_days <= 0) return undefined;
+  const extras: string[] = [];
+  if (typeof p.trial_daily_limit === "number") extras.push(`${num(p.trial_daily_limit)} / day during the trial`);
+  if (str(p.trial_terms)) extras.push("terms below");
+  return `${p.trial_days}-day trial${extras.length ? ` (${extras.join("; ")})` : ""}`;
+}
+
 export async function plansCommand(ctx: Context): Promise<number> {
   const res = await apiCall(ctx, { method: "GET", path: "/api/v1/plans" });
   const body = res.body;
@@ -32,7 +46,8 @@ export async function plansCommand(ctx: Context): Promise<number> {
       const notes: string[] = [];
       const status = planStatus(p);
       if (status) notes.push(status);
-      if (typeof p.trial_days === "number" && p.trial_days > 0) notes.push(`${p.trial_days}-day trial`);
+      const trial = trialNote(p);
+      if (trial) notes.push(trial);
       if (str(quota.note)) notes.push(String(quota.note));
       return [
         str(p.name) ?? str(p.id) ?? "?",
@@ -43,6 +58,9 @@ export async function plansCommand(ctx: Context): Promise<number> {
       ];
     });
     const lines = [table(["PLAN", "PRICE", "QUOTA", "OWNER DATA", "NOTES"], rows)];
+    // Each distinct rule once, in the server's own sentence.
+    const terms = new Set(arr(body.plans).map((p) => str(p.trial_terms)).filter((t): t is string => !!t));
+    for (const t of terms) lines.push("", `Trial terms: ${t}`);
     const docs = str(body.docs);
     if (docs) lines.push("", `Docs: ${docs}`);
     if (str(body.as_of)) lines.push(`As of ${body.as_of}. Prices in ${String(body.currency ?? "usd").toUpperCase()}.`);

@@ -10,6 +10,13 @@ const login = (tier: string) => `https://urbankitstudio.com/login?plan=${tier}`;
 const FULL = { discovery: true, owner_data: true, bulk: true, radius: true };
 const NO_OWNER = { discovery: true, owner_data: false, bulk: false, radius: false };
 const SALES_NOTE = "Sales-led: the limit is set per contract on the key. Until provisioned it falls back to the free limit.";
+// The trial fields (/plans since 2026-11-22): `trial_daily_limit` is the lower daily limit while a trial runs,
+// null when the plan never trials or its trial does not lower the quota; `trial_terms` is TRIAL_CARD_RULE from
+// src/lib/trial-terms.ts, null when the plan never trials. The monorepo's v1-plans-handler test holds these three
+// fields, plan by plan, to what publicPlans() serves.
+export const TRIAL_TERMS =
+  "The trial takes a credit or debit card only, and each card gets one free trial in any 12 months: if the card you enter has already started a free trial with us in that time, or we cannot identify it, we cancel the new trial and you are not charged.";
+const NO_TRIAL = { trial_days: null, trial_daily_limit: null, trial_terms: null };
 
 /** GET /api/v1/plans with ENABLE_PAYG off (publicPlans({ paygEnabled: false })). */
 export const PLANS = {
@@ -19,31 +26,31 @@ export const PLANS = {
   plans: [
     {
       id: "free", name: "Free", retired: false, purchasable: false, sales_led: false,
-      price: { usd_per_month: 0 }, trial_days: null,
+      price: { usd_per_month: 0 }, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: "500 keyed calls per UTC day." },
       entitlements: NO_OWNER, upgrade_url: null,
     },
     {
       id: "starter", name: "Starter", retired: false, purchasable: true, sales_led: false,
-      price: { usd_per_month: 7 }, trial_days: 7,
+      price: { usd_per_month: 7 }, trial_days: 7, trial_daily_limit: null, trial_terms: TRIAL_TERMS,
       quota: { limit: 150, window: "month", note: "150 lookups per UTC calendar month." },
       entitlements: FULL, upgrade_url: login("starter"),
     },
     {
       id: "individual", name: "Studio", retired: false, purchasable: true, sales_led: false,
-      price: { usd_per_month: 19 }, trial_days: 7,
+      price: { usd_per_month: 19 }, trial_days: 7, trial_daily_limit: 500, trial_terms: TRIAL_TERMS,
       quota: { limit: 2000, window: "day", note: "2,000 lookups per UTC day." },
       entitlements: FULL, upgrade_url: login("individual"),
     },
     {
       id: "pro", name: "Pro", retired: false, purchasable: true, sales_led: false,
-      price: { usd_per_month: 149 }, trial_days: 7,
+      price: { usd_per_month: 149 }, trial_days: 7, trial_daily_limit: 500, trial_terms: TRIAL_TERMS,
       quota: { limit: 10000, window: "day", note: "10,000 lookups per UTC day." },
       entitlements: FULL, upgrade_url: login("pro"),
     },
     {
       id: "payg", name: "Pay-as-you-go", retired: false, purchasable: false, sales_led: false,
-      price: { usd_per_unit: 0.05 }, trial_days: null,
+      price: { usd_per_unit: 0.05 }, ...NO_TRIAL,
       quota: {
         limit: 10000,
         window: "day",
@@ -54,19 +61,19 @@ export const PLANS = {
     },
     {
       id: "dev", name: "Developer", retired: true, purchasable: false, sales_led: false,
-      price: { usd_per_month: 19 }, trial_days: null,
+      price: { usd_per_month: 19 }, ...NO_TRIAL,
       quota: { limit: 2000, window: "day", note: "Retired: existing subscribers keep 2,000 lookups per UTC day." },
       entitlements: FULL, upgrade_url: null,
     },
     {
       id: "team", name: "Team", retired: false, purchasable: false, sales_led: true,
-      price: null, trial_days: null,
+      price: null, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: SALES_NOTE },
       entitlements: FULL, upgrade_url: "https://urbankitstudio.com/enterprise",
     },
     {
       id: "enterprise", name: "Enterprise", retired: false, purchasable: false, sales_led: true,
-      price: null, trial_days: null,
+      price: null, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: SALES_NOTE },
       entitlements: FULL, upgrade_url: "https://urbankitstudio.com/enterprise",
     },

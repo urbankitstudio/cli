@@ -1,5 +1,15 @@
 # @urbankitstudio/cli Changelog
 
+## 0.1.9 (2026-11-22)
+
+- `plans`: a plan with a free trial prints the daily limit that applies during the trial, and that the trial
+  has terms, beside its `7-day trial` note: `7-day trial (500 / day during the trial; terms below)`. The terms
+  (the trial takes a card only, and each card gets one free trial in any 12 months) print once under the table
+  as `Trial terms: ...`, in the server's own sentence. Both come from two new fields on `GET /api/v1/plans`,
+  `trial_daily_limit` and `trial_terms`. A plan whose trial does not lower its quota (Starter) prints
+  `7-day trial (terms below)`; a plan that never trials carries null for both and prints as before, as does
+  the answer of a server that sends neither. `--json` passes both fields through unchanged.
+
 ## 0.1.8 (2026-10-20)
 
 - `lookup` and `county`: the `County office` row prints the office's email after its url when the answer carries

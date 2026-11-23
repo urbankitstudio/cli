@@ -28,7 +28,7 @@ node packages/cli/dist/uks.js --help
 
 | Command | Network | Key | What it does |
 |---|---|---|---|
-| `uks plans` | yes | no | Plans: price, quota, window, owner data |
+| `uks plans` | yes | no | Plans: price, quota, window, owner data, the trial's daily limit and terms |
 | `uks whoami` | yes | yes | Your tier, key prefix and label, quota, subscription |
 | `uks usage [--from D] [--to D]` | yes | yes | Calls and units in total, by endpoint, by day |
 | `uks states` | no | no | States the atlas covers, with county and endpoint counts |

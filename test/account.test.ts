@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rangeText } from "../src/commands/account.js";
 import { isLoopback } from "../src/http.js";
 import { fakeFetch, KEY, networkError, uks } from "./helpers.js";
-import { ACCOUNT_429, me, PLANS, QUOTA_UNAVAILABLE, USAGE } from "./fixtures.js";
+import { ACCOUNT_429, me, PLANS, QUOTA_UNAVAILABLE, TRIAL_TERMS, USAGE } from "./fixtures.js";
 
 const withKey = { UKS_API_KEY: KEY };
 
@@ -28,9 +28,48 @@ describe("plans", () => {
     expect(r.code).toBe(0);
     expect(r.stdout.split("\n")[0]).toMatch(/^PLAN\s+PRICE\s+QUOTA\s+OWNER DATA\s+NOTES$/);
     expect(row(r.stdout, "Free")).toMatch(/^Free\s+free\s+500 \/ day\s+no\s+500 keyed calls per UTC day\.$/);
-    expect(row(r.stdout, "Starter")).toMatch(/^Starter\s+\$7\/month\s+150 \/ month\s+yes\s+7-day trial\. 150 lookups/);
+    expect(row(r.stdout, "Starter")).toMatch(/^Starter\s+\$7\/month\s+150 \/ month\s+yes\s+7-day trial \(terms below\)\. 150 lookups/);
     expect(row(r.stdout, "Pro")).toMatch(/^Pro\s+\$149\/month\s+10,000 \/ day\s+yes\s+7-day trial/);
     expect(r.stdout).toContain("Docs: https://urbankitstudio.com/developers");
+  });
+
+  it("a plan that trials prints the limit during the trial beside '7-day trial', and the card rule once under the table", async () => {
+    const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
+    // Studio and Pro: the trial lowers the daily limit, and the row says to what.
+    expect(row(r.stdout, "Studio")).toMatch(/\s7-day trial \(500 \/ day during the trial; terms below\)\. 2,000 lookups per UTC day\.$/);
+    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial \(500 \/ day during the trial; terms below\)\. 10,000 lookups per UTC day\.$/);
+    // Starter trials at its own quota (trial_daily_limit null): no limit is printed for it.
+    expect(row(r.stdout, "Starter")).not.toContain("during the trial");
+    // A plan that never trials prints neither.
+    for (const name of ["Free", "Pay-as-you-go", "Developer", "Team", "Enterprise"]) {
+      expect(row(r.stdout, name), name).not.toMatch(/trial|terms below/);
+    }
+    // The rule is the server's sentence, printed once however many plans carry it, between the table and Docs.
+    const lines = r.stdout.split("\n");
+    expect(lines.filter((l) => l.startsWith("Trial terms: "))).toEqual([`Trial terms: ${TRIAL_TERMS}`]);
+    expect(lines.indexOf(`Trial terms: ${TRIAL_TERMS}`)).toBeGreaterThan(lines.findIndex((l) => l.startsWith("Enterprise ")));
+    expect(lines.indexOf(`Trial terms: ${TRIAL_TERMS}`)).toBeLessThan(lines.findIndex((l) => l.startsWith("Docs: ")));
+  });
+
+  it("the limit printed is the server's number, not one the CLI knows", async () => {
+    const plans = PLANS.plans.map((p) => (p.id === "pro" ? { ...p, trial_daily_limit: 1234 } : p));
+    const r = await uks(["plans"], { fetch: fakeFetch({ body: { ...PLANS, plans } }).fetch });
+    expect(row(r.stdout, "Pro")).toContain("7-day trial (1,234 / day during the trial; terms below)");
+    expect(row(r.stdout, "Studio")).toContain("7-day trial (500 / day during the trial; terms below)");
+  });
+
+  it("a server that sends neither trial field prints the trial as before, with no terms line", async () => {
+    const plans = PLANS.plans.map((p) => {
+      const rest: Record<string, unknown> = { ...p };
+      delete rest.trial_daily_limit;
+      delete rest.trial_terms;
+      return rest;
+    });
+    const r = await uks(["plans"], { fetch: fakeFetch({ body: { ...PLANS, plans } }).fetch });
+    expect(row(r.stdout, "Starter")).toMatch(/\s7-day trial\. 150 lookups/);
+    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial\. 10,000 lookups/);
+    expect(r.stdout).not.toContain("Trial terms:");
+    expect(r.stdout).not.toContain("terms below");
   });
 
   it("pay-as-you-go: owner data is MCP only, and with its flag off it is not open for self-serve", async () => {
