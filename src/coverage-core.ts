@@ -50,6 +50,12 @@ export interface CountyCoverage {
   /** YYYY-MM-DD: when we plan to look again, when a date is set. */
   recheck?: string;
   countyProduct?: CountyProduct;
+  /**
+   * Set false when a request cannot change our answer (we declined the county's terms): every surface then points to
+   * the county office and offers no request. Omitted means requests are offered. Only `false` is valid, and only on a
+   * record with no endpoint and a county office to point to.
+   */
+  requestable?: false;
 }
 
 /**
@@ -315,7 +321,9 @@ export interface CoverageAnswer {
   county_office: { department: string | null; url: string | null; email: string | null } | null;
   /** The county's own paid product, only when the county sells the data. */
   county_product: CountyProduct | null;
-  /** The ready-to-send request; null only when the ref names no county the request endpoint accepts. */
+  /** Present, and false, only when the record sets `coverage.requestable: false`: a request cannot change the answer, so `request` is null and the text points to the county office. Every other answer omits the key. */
+  requestable?: false;
+  /** The ready-to-send request; null when the record is not requestable, or when the ref names no county the request endpoint accepts. */
   request: CountyRequestHint | null;
   /** The whole answer as text, coverageAnswerText(this): what a text surface prints, verbatim. */
   message: string;
@@ -325,7 +333,7 @@ export interface CoverageAnswer {
 export type CoverageTextInput = Pick<
   CoverageAnswer,
   "status" | "why" | "checked" | "county_office" | "county_product"
-> & { recheck?: string | null; request: { url: string; body: Record<string, string> } | null };
+> & { recheck?: string | null; requestable?: boolean; request: { url: string; body: Record<string, string> } | null };
 
 const SPELLING_LINE =
   "Check the spelling first against the counties the atlas covers: find_county or list_counties (list_counties_in_state on the hosted MCP server), or `uks find` in the CLI.";
@@ -350,6 +358,10 @@ export function coverageAnswerText(block: CoverageTextInput): string {
     : "";
   if (office) lines.push(`County office: ${office}`);
   if (block.county_product) lines.push(`County product: ${block.county_product.name}, ${block.county_product.url}`);
+  if (block.requestable === false) {
+    lines.push("For these records, contact the county office above.");
+    return lines.join("\n");
+  }
   const body = block.request ? block.request.body : null;
   const byFips = !!body && !!body.county_fips;
   const bySlugs = !!body && !!body.state_slug && !!body.county_slug;
@@ -398,6 +410,7 @@ export function coverageAnswer(record: CoverageRecordLike | null | undefined, re
     };
   } else {
     const coverage = record.coverage ?? null;
+    const requestable = !(coverage && coverage.requestable === false);
     const product =
       coverage && coverage.reason === "owner-data-sold" && coverage.countyProduct
         ? { name: coverage.countyProduct.name, url: coverage.countyProduct.url }
@@ -413,7 +426,8 @@ export function coverageAnswer(record: CoverageRecordLike | null | undefined, re
         ? { department: record.contact.department ?? null, url: record.contact.url ?? null, email: record.contact.email ?? null }
         : null,
       county_product: product,
-      request: requestHint(ref, "no-public-data"),
+      ...(requestable ? {} : { requestable: false as const }),
+      request: requestable ? requestHint(ref, "no-public-data") : null,
     };
   }
   return { ...block, message: coverageAnswerText(block) };

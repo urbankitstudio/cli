@@ -85,12 +85,12 @@ function cliRequest(ctx: Context, shared: CountyRequestHint | null, ref: CountyR
 }
 
 /** The shared coverage answer, with the CLI's request in place of the bare one and its text re-rendered to match. */
-type CliCoverage = Omit<CoverageAnswer, "request"> & { request: CliRequestHint };
+type CliCoverage = Omit<CoverageAnswer, "request"> & { request: CliRequestHint | null };
 
 function cliCoverage(ctx: Context, record: CountyRecord | undefined, ref: CountyRequestRef): CliCoverage | null {
   const answer = coverageAnswer(record, ref);
   if (!answer) return null;
-  const block = { ...answer, request: cliRequest(ctx, answer.request, ref) };
+  const block = { ...answer, request: answer.requestable === false ? null : cliRequest(ctx, answer.request, ref) };
   return { ...block, message: coverageAnswerText(block) };
 }
 

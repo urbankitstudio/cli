@@ -1,5 +1,15 @@
 # @urbankitstudio/cli Changelog
 
+## 0.1.10 (2026-12-15)
+
+- The CLI's copy of the coverage core (`src/coverage-core.ts`, synced from `@urbankitstudio/atlas` 0.9.24) honours
+  `coverage.requestable: false`: for a record that sets it, `uks county` carries `request: null` and
+  `coverage.requestable: false`, and the text ends with the county office and "For these records, contact the county
+  office above." in place of the recheck line and the `uks request-county` command. Every other county's answer is
+  unchanged, with no `requestable` key.
+- The CLI's bundled data is still `@urbankitstudio/atlas` ^0.6.30, which has no record that sets the field, so Coweta
+  County, Georgia's answer reaches `uks` only after that dependency moves to ^0.9.24, a follow-up once 0.9.24 is on npm.
+
 ## 0.1.9 (2026-11-22)
 
 - `plans`: a plan with a free trial prints the daily limit that applies during the trial, and that the trial

@@ -337,6 +337,24 @@ describe("coverage for a county we do not serve", () => {
     ]);
   });
 
+  it("coverage.requestable false: no request in the block or at the top level, and the text points to the county office", () => {
+    const closed = {
+      ...sold,
+      contact: { department: "GIS Department", url: "https://example.gov/gis", email: "gis@example.gov" },
+      coverage: { reason: "licence-restricted", summary: "We declined the county's terms.", checked: "2026-12-15", requestable: false },
+    } as unknown as CountyRecord;
+    const doc = countyDoc(ctx, closed);
+    expect(doc.coverage).toMatchObject({ requestable: false, request: null });
+    expect(doc.request).toBeNull();
+    expect(doc.coverage!.message.split("\n")).toEqual([
+      "We declined the county's terms.",
+      "Checked: 2026-12-15",
+      "County office: GIS Department, https://example.gov/gis, gis@example.gov",
+      "For these records, contact the county office above.",
+    ]);
+    expect(renderCounty(doc)).not.toContain("request-county");
+  });
+
   it("CONTROL: a served county carries no coverage block and prints no request line", () => {
     const doc = countyDoc(ctx, kane);
     expect(doc).not.toHaveProperty("coverage");
