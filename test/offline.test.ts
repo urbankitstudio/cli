@@ -193,11 +193,45 @@ describe("county", () => {
     expect(doc.owner.note).toContain("publishes no owner name");
   });
 
-  it("a county with no public endpoint (Hillsborough NH)", async () => {
-    const doc = (await uks(["county", "new-hampshire", "hillsborough-county", "--json"])).json();
+  it("a county with no public endpoint (Catoosa GA)", async () => {
+    const doc = (await uks(["county", "georgia", "catoosa-county", "--json"])).json();
     expect(doc.has_public_rest).toBe(false);
     expect(doc.endpoints).toEqual([]);
     expect(doc.owner.why_none).toBeTruthy();
+  });
+
+  it("a no-endpoint record with a coverage summary: the owner line is that summary, never the endpoint sentence (Coweta, Catoosa GA)", async () => {
+    for (const slug of ["coweta-county", "catoosa-county"]) {
+      const doc = (await uks(["county", "georgia", slug, "--json"])).json();
+      expect(doc.coverage.why).toBeTruthy();
+      expect(doc.owner.why_none).toBe(doc.coverage.why);
+      expect(doc.owner.why_none).not.toContain("publishes no public parcel REST endpoint");
+      const human = (await uks(["county", "georgia", slug])).stdout;
+      // The text prints the summary once, in the coverage block, and no Owner data line repeating it.
+      expect(human.split(doc.coverage.why).length - 1).toBe(1);
+      expect(human).not.toContain("Owner data:");
+      expect(human).not.toContain("publishes no public parcel REST endpoint");
+      expect(human).toContain("Public REST: no");
+    }
+  });
+
+  it("CONTROL: an owner answer that differs from the coverage summary keeps its Owner data line", () => {
+    const ctx = { json: false, quiet: false, apiBase: "https://urbankitstudio.com" } as Context;
+    const noted = {
+      ...findCountyByFips("13047")!,
+      ownerFieldNote: { body: "The assessor publishes owner names only on its own site.", sources: [] },
+    } as unknown as CountyRecord;
+    const doc = countyDoc(ctx, noted);
+    expect(doc.owner.why_none).toBe("The assessor publishes owner names only on its own site.");
+    expect(doc.owner.why_none).not.toBe(doc.coverage!.why);
+    expect(renderCounty(doc)).toContain("Owner data: The assessor publishes owner names only on its own site.");
+  });
+
+  it("CONTROL for the fallback branch: a no-endpoint record with no coverage block keeps the old owner sentence", () => {
+    const ctx = { json: false, quiet: false, apiBase: "https://urbankitstudio.com" } as Context;
+    const bare = { ...findCountyByFips("13047")!, endpoints: [], coverage: undefined, ownerFieldNote: undefined } as unknown as CountyRecord;
+    const doc = countyDoc(ctx, bare);
+    expect(doc.owner.why_none).toBe("This county publishes no public parcel REST endpoint.");
   });
 
   it("a county not in the atlas: found false, exit 0, request hint by slug", async () => {
@@ -362,11 +396,46 @@ describe("coverage for a county we do not serve", () => {
     expect(renderCounty(doc)).not.toContain("request-county");
   });
 
-  it("the bundled no-endpoint county (Hillsborough NH) gets the block too", async () => {
-    const doc = (await uks(["county", "new-hampshire", "hillsborough-county", "--json"])).json();
+  it("the bundled no-endpoint county (Catoosa GA) gets the block too", async () => {
+    const doc = (await uks(["county", "georgia", "catoosa-county", "--json"])).json();
     expect(doc.coverage).toMatchObject({ indexed: false, status: "no-public-data" });
+    expect(doc.coverage).not.toHaveProperty("requestable");
     expect(doc.request).toEqual(doc.coverage.request);
     expect(doc.request.message).toBe(COUNTY_RECHECK_REQUEST_MESSAGE);
+  });
+
+  it("the bundled Coweta GA record (requestable false): its summary and office, no request", async () => {
+    const doc = (await uks(["county", "georgia", "coweta-county", "--json"])).json();
+    expect(doc.coverage).toMatchObject({ indexed: false, status: "no-public-data", requestable: false, request: null });
+    expect(doc.coverage.why).toContain("contact the County GIS Department");
+    expect(doc.request).toBeNull();
+    const human = await uks(["county", "georgia", "coweta-county"]);
+    expect(human.stdout).toContain("For these records, contact the county office above.");
+    expect(human.stdout).not.toContain("request-county");
+  });
+
+  it("the bundled Charleston SC record (atlas 0.9.25, requestable false): its summary, no request-county line", async () => {
+    const doc = (await uks(["county", "south-carolina", "charleston-county", "--json"])).json();
+    expect(doc.coverage).toMatchObject({ indexed: false, status: "no-public-data", requestable: false, request: null });
+    expect(doc.coverage.why).toContain("WebMasterGIS@charlestoncounty.org");
+    expect(doc.request).toBeNull();
+    const human = (await uks(["county", "south-carolina", "charleston-county"])).stdout;
+    expect(human).toContain(doc.coverage.why);
+    expect(human).toContain("For these records, contact the county office above.");
+    expect(human).not.toContain("request-county");
+  });
+
+  it("CONTROL, a real ordinary record: Catoosa GA (no endpoint, requestable) gets its own summary as the owner line", () => {
+    const catoosa = findCountyByFips("13047")!;
+    expect(catoosa.endpoints).toEqual([]);
+    expect(catoosa.coverage?.requestable).toBeUndefined();
+    const doc = countyDoc(ctx, catoosa);
+    expect(doc.owner.why_none).toBe(
+      "Catoosa County's public parcel layer has parcel numbers and addresses but no owner names, so we don't index it. The Tax Assessor's property search shows owners one parcel at a time. Request it and we'll tell you if that changes.",
+    );
+    expect(doc.owner.why_none).toBe(catoosa.coverage!.summary);
+    // An ordinary county keeps its request.
+    expect(doc.request).toMatchObject({ body: { county_fips: "13047" } });
   });
 
   it("a miss carries the not-in-atlas block and the shared request message", async () => {

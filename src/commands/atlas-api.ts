@@ -184,10 +184,13 @@ export async function requestCountyCommand(ctx: Context, opts: RequestCountyOpti
       const name = [str(out.county_name), str(out.state_abbrev)].filter(Boolean).join(", ") || what;
       return [`${name} is already in the atlas${str(out.page_url) ? `: ${out.page_url}` : ""}.`, "No request was stored."].join("\n");
     }
+    // A county whose record says requestable false: stored, and the answer says why we do not have it.
+    const coverage = obj(out.coverage);
     return [
       `Request for ${what} accepted${str(out.id) ? ` (id ${out.id})` : ""}.`,
       "Repeating this request within 24 hours returns the same id.",
       body.requester_email ? "You will get one email when the county ships." : "",
+      coverage ? `\n${coverageText(coverage)}` : "",
     ]
       .filter(Boolean)
       .join("\n");

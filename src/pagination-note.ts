@@ -5,7 +5,7 @@
  * installs this package's dependencies.
  *
  * @urbankitstudio/atlas publishes `supportsPagination` and `maxRecordCount` on
- * EndpointRecord from 0.6.30, the floor of this CLI's range (^0.6.30); both keys
+ * EndpointRecord from 0.6.30, below the floor of this CLI's range (^0.9.25); both keys
  * are optional, and a record without them pages. Same rule as the package's
  * offersPagination: only the literal false says no.
  */

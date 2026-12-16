@@ -365,9 +365,13 @@ function ownerSummary(c: CountyRecord) {
   let whyNone: string | null = null;
   if (unservable) whyNone = reviewed.basis.note;
   else if (!field) {
+    // A no-endpoint record with a coverage summary says why in its own words: the county may publish a layer we
+    // do not index (Coweta GA), so "publishes no public parcel REST endpoint" would be false.
     whyNone =
       c.ownerFieldNote?.body ??
-      (c.endpoints.length === 0 ? "This county publishes no public parcel REST endpoint." : "No owner column is documented in this layer's fields.");
+      (c.endpoints.length === 0
+        ? c.coverage?.summary || "This county publishes no public parcel REST endpoint."
+        : "No owner column is documented in this layer's fields.");
   }
   return {
     field: unservable ? null : field,
@@ -381,8 +385,8 @@ function ownerSummary(c: CountyRecord) {
 
 /**
  * The publisher's required statement on the record, verbatim, or null. The
- * field arrives with @urbankitstudio/atlas 0.6.42 (which `^0.6.30` resolves to),
- * so it is read without the older package's type.
+ * field arrives with @urbankitstudio/atlas 0.6.42 (this CLI's range is ^0.9.25),
+ * and it is read without the package's type.
  */
 function recordCredit(c: CountyRecord): string | null {
   const credit = (c as { credit?: unknown }).credit;
@@ -443,7 +447,8 @@ export function renderCounty(doc: ReturnType<typeof countyDoc>): string {
   });
   lines.push("");
   if (doc.coverage) lines.push(doc.coverage.message, "");
-  if (doc.owner.why_none) lines.push(`Owner data: ${doc.owner.why_none}`);
+  // The coverage block above already printed its summary: an owner answer that is that summary is not repeated.
+  if (doc.owner.why_none && doc.owner.why_none !== doc.coverage?.why) lines.push(`Owner data: ${doc.owner.why_none}`);
   if (doc.owner.note && doc.owner.note !== doc.owner.why_none) lines.push(`Owner note: ${doc.owner.note}`);
   if (doc.data_vintage) lines.push(`Data vintage: ${doc.data_vintage}`);
   if (doc.notes) lines.push(`Notes: ${doc.notes}`);

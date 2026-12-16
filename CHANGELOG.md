@@ -1,5 +1,23 @@
 # @urbankitstudio/cli Changelog
 
+## 0.1.11 (2026-12-15)
+
+- The bundled data moves to `@urbankitstudio/atlas` ^0.9.25 (from ^0.6.30), so `uks county` and `uks find` know every
+  county in that release. The records that set `coverage.requestable: false` (Coweta GA, and from 0.9.25 Charleston
+  SC, Lexington SC and Thurston WA) now answer with their summary, the county office and "For these records, contact
+  the county office above.", with `request: null` and no `uks request-county` line.
+- `request-county`: when the server's accepted answer carries a `coverage` block (it does only for a county whose
+  record sets `coverage.requestable: false`), the request is still stored, and the CLI prints the block's text after
+  the accepted lines: why we do not have the county and its county office. Every other accepted answer prints as
+  before. `--json` passes the block through unchanged.
+- `uks county`: every record with no endpoint whose coverage block has a summary (every such record in the bundled
+  data, ordinary and requestable:false alike) now gives that summary as its owner answer: `--json` `owner.why_none`
+  is the summary, where it used to be "This county publishes no public parcel REST endpoint." That sentence was false
+  for many of them, which publish a layer we do not index (Catoosa GA's has parcel numbers and addresses but no owner
+  names; Coweta GA declined its licence terms). A record with no coverage block keeps the old sentence, and
+  `Public REST: no` is unchanged. The text output prints that summary once, in the coverage block: the `Owner data:`
+  line is left out when it would repeat it, and kept when the owner answer says something else.
+
 ## 0.1.10 (2026-12-15)
 
 - The CLI's copy of the coverage core (`src/coverage-core.ts`, synced from `@urbankitstudio/atlas` 0.9.24) honours

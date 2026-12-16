@@ -306,6 +306,28 @@ describe("request-county", () => {
     expect(j.json()).toEqual(answer);
   });
 
+  it("accepted with a coverage block (a county whose record says requestable false): prints its text after the accepted lines", async () => {
+    const message = [
+      "We declined the county's terms. For parcel and owner records, contact the County GIS Department.",
+      "Checked: 2026-12-15",
+      "County office: GIS Department, https://example.gov/gis, gis@example.gov",
+      "For these records, contact the county office above.",
+    ].join("\n");
+    const answer = { accepted: true, id: "x", coverage: { indexed: false, status: "no-public-data", requestable: false, request: null, message } };
+    const r = await uks(["request-county", "--fips", "13077"], { fetch: fakeFetch({ status: 202, body: answer }).fetch });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe(
+      `Request for FIPS 13077 accepted (id x).\nRepeating this request within 24 hours returns the same id.\n\n${message}\n`,
+    );
+    const j = await uks(["request-county", "--fips", "13077", "--json"], { fetch: fakeFetch({ status: 202, body: answer }).fetch });
+    expect(j.json()).toEqual(answer);
+  });
+
+  it("CONTROL: accepted with no coverage block prints the accepted lines only", async () => {
+    const r = await uks(["request-county", "--fips", "13047"], { fetch: fakeFetch({ status: 202, body: { accepted: true, id: "x" } }).fetch });
+    expect(r.stdout).toBe("Request for FIPS 13047 accepted (id x).\nRepeating this request within 24 hours returns the same id.\n");
+  });
+
   it("by slugs", async () => {
     const f = fakeFetch({ status: 202, body: { accepted: true, id: "x" } });
     const r = await uks(["request-county", "--state", "michigan", "--county", "cheboygan-county", "--json"], { fetch: f.fetch });
