@@ -103,7 +103,9 @@ export function coverageText(coverage: Record<string, unknown>): string {
   if (message) return message;
   const office = obj(coverage.county_office);
   const product = obj(coverage.county_product);
-  const officeText = office ? [str(office.department), str(office.url), str(office.email)].filter(Boolean).join(", ") : "";
+  const officeText = office
+    ? [str(office.department), str(office.url), str(office.email), str(office.phone)].filter(Boolean).join(", ")
+    : "";
   const productText = product ? [str(product.name), str(product.url)].filter(Boolean).join(", ") : "";
   const request = obj(coverage.request);
   const fips = str(obj(request?.body)?.county_fips);

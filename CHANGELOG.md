@@ -1,5 +1,19 @@
 # @urbankitstudio/cli Changelog
 
+## Unreleased
+
+- The CLI's copies of the coverage and access cores (synced from `@urbankitstudio/atlas` 0.9.29): `uks county` for a
+  county the atlas records without an endpoint prints the county office's phone on the `County office:` line, when the
+  record has one, and the line after it, "You can ask this office to publish a public parcel map service or to let
+  UrbanKit Studio use its parcel data." `--json` `coverage.county_office` gains `phone`. The dependency range is still
+  `@urbankitstudio/atlas` ^0.9.25, which an install resolves to 0.9.29 once that is on npm, so the five records added
+  in 0.9.29 reach `uks county` then.
+- `lookup` on a paused county: the `County office` row lists the phone when the answer carries one, and a new
+  `Ask the office` row prints the server's `office_ask` beneath it.
+- `request-county`: the hosted API now returns a `coverage` block on an accepted request for ANY county the atlas
+  records without an endpoint (not only `coverage.requestable: false` ones), and the CLI prints its text after the
+  accepted lines, as before.
+
 ## 0.1.11 (2026-12-15)
 
 - The bundled data moves to `@urbankitstudio/atlas` ^0.9.25 (from ^0.6.30), so `uks county` and `uks find` know every

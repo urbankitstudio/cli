@@ -272,7 +272,7 @@ export function countyHasEndpoint(record: EndpointPresenceLike | null | undefine
 
 /** What coverageAnswer reads from a county record. */
 export interface CoverageRecordLike extends EndpointPresenceLike {
-  contact?: { department?: string | null; url?: string | null; email?: string | null } | null;
+  contact?: { department?: string | null; url?: string | null; email?: string | null; phone?: string | null } | null;
   coverage?: CountyCoverage | null;
 }
 
@@ -317,13 +317,13 @@ export interface CoverageAnswer {
   checked: string | null;
   /** YYYY-MM-DD of the next planned check; null when the record sets no date. */
   recheck: string | null;
-  /** The county office that holds the records, from the record's contact: its department, url and email. */
-  county_office: { department: string | null; url: string | null; email: string | null } | null;
+  /** The county office that holds the records, from the record's contact: its department, url, email and phone. */
+  county_office: { department: string | null; url: string | null; email: string | null; phone: string | null } | null;
   /** The county's own paid product, only when the county sells the data. */
   county_product: CountyProduct | null;
   /** Present, and false, only when the record sets `coverage.requestable: false`: a request cannot change the answer, so `request` is null and the text points to the county office. Every other answer omits the key. */
   requestable?: false;
-  /** The ready-to-send request; null when the record is not requestable, or when the ref names no county the request endpoint accepts. */
+  /** The ready-to-send request; null when the record is not requestable, when the ref names no county the request endpoint accepts, or in the answer to a request already accepted. */
   request: CountyRequestHint | null;
   /** The whole answer as text, coverageAnswerText(this): what a text surface prints, verbatim. */
   message: string;
@@ -333,7 +333,20 @@ export interface CoverageAnswer {
 export type CoverageTextInput = Pick<
   CoverageAnswer,
   "status" | "why" | "checked" | "county_office" | "county_product"
-> & { recheck?: string | null; requestable?: boolean; request: { url: string; body: Record<string, string> } | null };
+> & {
+  recheck?: string | null;
+  requestable?: boolean;
+  /** True in the answer to a request already accepted: the text ends at the recheck line, with no offer to request. */
+  requested?: boolean;
+  request: { url: string; body: Record<string, string> } | null;
+};
+
+/**
+ * What a person can ask the county office for, the line after the office in
+ * the answer for a county the atlas records and cannot serve.
+ */
+export const COUNTY_OFFICE_ASK =
+  "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.";
 
 const SPELLING_LINE =
   "Check the spelling first against the counties the atlas covers: find_county or list_counties (list_counties_in_state on the hosted MCP server), or `uks find` in the CLI.";
@@ -343,8 +356,8 @@ const RECHECK_LINE =
 
 /**
  * The coverage block as text: why, when we checked and when we check next, the
- * county's own office and product, and how to request the county, one point
- * per line. The text
+ * county's own office (and, for a county the atlas records, what to ask it),
+ * its product, and how to request the county, one point per line. The text
  * surfaces (the stdio MCP server, the `uks` CLI, the hosted MCP) print it
  * verbatim, and the block carries it as `message`. The request line quotes the
  * body and URL from the block, so the text and the JSON never disagree.
@@ -354,12 +367,19 @@ export function coverageAnswerText(block: CoverageTextInput): string {
   if (block.checked) lines.push(`Checked: ${block.checked}`);
   if (block.recheck) lines.push(`Next check: ${block.recheck}`);
   const office = block.county_office
-    ? [block.county_office.department, block.county_office.url, block.county_office.email].filter((s) => !!s).join(", ")
+    ? [block.county_office.department, block.county_office.url, block.county_office.email, block.county_office.phone]
+        .filter((s) => !!s)
+        .join(", ")
     : "";
   if (office) lines.push(`County office: ${office}`);
+  if (office && block.status === "no-public-data") lines.push(COUNTY_OFFICE_ASK);
   if (block.county_product) lines.push(`County product: ${block.county_product.name}, ${block.county_product.url}`);
   if (block.requestable === false) {
     lines.push("For these records, contact the county office above.");
+    return lines.join("\n");
+  }
+  if (block.requested) {
+    if (block.status === "no-public-data") lines.push(RECHECK_LINE);
     return lines.join("\n");
   }
   const body = block.request ? block.request.body : null;
@@ -423,7 +443,12 @@ export function coverageAnswer(record: CoverageRecordLike | null | undefined, re
       checked: coverage ? coverage.checked : null,
       recheck: coverage && coverage.recheck ? coverage.recheck : null,
       county_office: record.contact
-        ? { department: record.contact.department ?? null, url: record.contact.url ?? null, email: record.contact.email ?? null }
+        ? {
+            department: record.contact.department ?? null,
+            url: record.contact.url ?? null,
+            email: record.contact.email ?? null,
+            phone: record.contact.phone ?? null,
+          }
         : null,
       county_product: product,
       ...(requestable ? {} : { requestable: false as const }),

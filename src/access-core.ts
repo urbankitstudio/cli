@@ -109,7 +109,7 @@ export function accessBlocks(entry: { flags: AccessFlags } | null | undefined, f
 
 /** What pausedAnswer reads from a county record. */
 export interface AccessRecordLike {
-  contact?: { department?: string | null; url?: string | null; email?: string | null } | null;
+  contact?: { department?: string | null; url?: string | null; email?: string | null; phone?: string | null } | null;
   /** The record's own endpoints: their hosts are what a withheld answer must not name. */
   endpoints?: ReadonlyArray<{ url: string }> | null;
 }
@@ -307,16 +307,35 @@ export interface CountyPausedAnswer {
   citation_url: string | null;
   since: string;
   /** The county office that holds the records, from the record's contact: its
-   *  department, url and email, each as the record has it. Under free_discovery
+   *  department, url, email and phone, each as the record has it. Under free_discovery
    *  a value naming the county's service is null (discoverySafeContact), an
    *  email at an endpoint host included; the email is otherwise shown, since it
    *  is how a person asks the county for the data this answer cannot give. */
-  county_office: { department: string | null; url: string | null; email: string | null } | null;
+  county_office: { department: string | null; url: string | null; email: string | null; phone: string | null } | null;
+  /** What a person can ask that office for (PAUSED_OFFICE_ASK): set when county_office
+   *  has a value to show, null otherwise and for a reason where asking is wrong
+   *  (NO_OFFICE_ASK_REASONS). */
+  office_ask: string | null;
   /** The free county page; null when free lookup or discovery is paused, or the page is unknown. */
   free_alternatives: { county_page: string } | null;
   /** Always null: a paused county is not something to request. */
   request: null;
 }
+
+/**
+ * What a person can ask the county office of a paused county for. The same
+ * sentence as the coverage core's COUNTY_OFFICE_ASK (a test holds them equal):
+ * this core imports nothing.
+ */
+export const PAUSED_OFFICE_ASK =
+  "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.";
+
+/**
+ * Pause reasons whose answer carries no office_ask: the county's own server is
+ * down (upstream-broken), the county asked us to stop (county-request), or a
+ * state law bars the use (state-law).
+ */
+export const NO_OFFICE_ASK_REASONS: readonly AccessReason[] = ["upstream-broken", "county-request", "state-law"];
 
 /** The paused answer for one county. `record` is its atlas record when known. */
 export function pausedAnswer(
@@ -331,6 +350,15 @@ export function pausedAnswer(
     !freeOff && page.state_slug && page.county_slug
       ? `${ATLAS_COUNTY_PAGE_BASE}/${page.state_slug}/${page.county_slug}`
       : null;
+  const countyOffice = record?.contact
+    ? {
+        department: office(record.contact.department),
+        url: office(record.contact.url, discoverySafeUrl),
+        email: office(record.contact.email),
+        phone: office(record.contact.phone),
+      }
+    : null;
+  const officeShown = !!countyOffice && Object.values(countyOffice).some((v) => !!v);
   return {
     indexed: true,
     status: "paused",
@@ -340,13 +368,8 @@ export function pausedAnswer(
     why: withheld ? discoverySafeContact(entry.why, record) : entry.why,
     citation_url: withheld ? discoverySafeUrl(entry.citation_url, record) : entry.citation_url,
     since: entry.since,
-    county_office: record?.contact
-      ? {
-          department: office(record.contact.department),
-          url: office(record.contact.url, discoverySafeUrl),
-          email: office(record.contact.email),
-        }
-      : null,
+    county_office: countyOffice,
+    office_ask: officeShown && !NO_OFFICE_ASK_REASONS.includes(entry.reason) ? PAUSED_OFFICE_ASK : null,
     free_alternatives: pageUrl ? { county_page: pageUrl } : null,
     request: null,
   };

@@ -111,6 +111,7 @@ describe("lookup", () => {
     expect(r.stdout).toMatch(/Terms:\s+https:\/\/www\.arcgis\.com\/sharing\/rest\/content\/items\/743f6f125f1e41589c0c9841d65a0ade\?f=json/);
     expect(r.stdout).toMatch(/Since:\s+2026-10-17/);
     expect(r.stdout).toMatch(/County office:\s+Chester County GIS, https:\/\/example\.gov\/gis/);
+    expect(r.stdout).toMatch(/Ask the office:\s+You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data\./);
     expect(r.stdout).toMatch(/County page \(free\):\s+https:\/\/urbankitstudio\.com\/parcel-atlas\/pennsylvania\/chester-county/);
     expect(r.stdout).not.toContain("Request it (free)");
     expect(r.stdout).not.toMatch(/^Checked:/m);
@@ -125,6 +126,15 @@ describe("lookup", () => {
     // CONTROL: the fixture's null email prints nothing after the url.
     const c = await uks(["lookup", "1 N High St, West Chester, PA"], { fetch: fakeFetch({ body: LOOKUP_PAUSED }).fetch });
     expect(c.stdout).toMatch(/County office:\s+Chester County GIS, https:\/\/example\.gov\/gis\s*$/m);
+  });
+
+  it("the county office's phone, when the answer carries one, prints on the County office row; no Ask row without an office", async () => {
+    const coverage = { ...LOOKUP_PAUSED.coverage, county_office: { ...LOOKUP_PAUSED.coverage.county_office, phone: "610-555-0100" } };
+    const r = await uks(["lookup", "1 N High St, West Chester, PA"], { fetch: fakeFetch({ body: { ...LOOKUP_PAUSED, coverage } }).fetch });
+    expect(r.stdout).toMatch(/County office:\s+Chester County GIS, https:\/\/example\.gov\/gis, 610-555-0100\s*$/m);
+    const none = { ...LOOKUP_PAUSED.coverage, county_office: null };
+    const n = await uks(["lookup", "1 N High St, West Chester, PA"], { fetch: fakeFetch({ body: { ...LOOKUP_PAUSED, coverage: none } }).fetch });
+    expect(n.stdout).not.toContain("Ask the office");
   });
 
   it("the paused fixture is the shape the core builds", () => {

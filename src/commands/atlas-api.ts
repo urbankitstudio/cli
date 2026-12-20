@@ -99,7 +99,9 @@ const PRESET_TEXT: Record<CountyPausedAnswer["preset"], string> = {
  */
 export function pausedLines(coverage: Record<string, unknown>, countyName?: string | null): string[] {
   const office = obj(coverage.county_office);
-  const officeText = office ? [str(office.department), str(office.url), str(office.email)].filter(Boolean).join(", ") : "";
+  const officeText = office
+    ? [str(office.department), str(office.url), str(office.email), str(office.phone)].filter(Boolean).join(", ")
+    : "";
   const preset = str(coverage.preset) as CountyPausedAnswer["preset"] | undefined;
   const surfaces = Array.isArray(coverage.paused) ? coverage.paused.filter((s): s is string => typeof s === "string") : [];
   const down = coverage.reason === "upstream-broken";
@@ -112,6 +114,7 @@ export function pausedLines(coverage: Record<string, unknown>, countyName?: stri
       ["Terms", down ? undefined : str(coverage.citation_url)],
       ["Since", str(coverage.since)],
       ["County office", officeText || undefined],
+      ["Ask the office", officeText ? str(coverage.office_ask) : undefined],
       ["County page (free)", str(obj(coverage.free_alternatives)?.county_page)],
     ]),
   ];
@@ -184,7 +187,7 @@ export async function requestCountyCommand(ctx: Context, opts: RequestCountyOpti
       const name = [str(out.county_name), str(out.state_abbrev)].filter(Boolean).join(", ") || what;
       return [`${name} is already in the atlas${str(out.page_url) ? `: ${out.page_url}` : ""}.`, "No request was stored."].join("\n");
     }
-    // A county whose record says requestable false: stored, and the answer says why we do not have it.
+    // A county the atlas records without an endpoint: stored, and the answer says why we do not have it and whom to ask.
     const coverage = obj(out.coverage);
     return [
       `Request for ${what} accepted${str(out.id) ? ` (id ${out.id})` : ""}.`,

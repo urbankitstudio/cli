@@ -3,7 +3,7 @@
 import { atlasIndex, findCountyByFips, type CountyRecord, type EndpointRecord } from "@urbankitstudio/atlas";
 import { describe, expect, it } from "vitest";
 import type { Context } from "../src/context.js";
-import { countyDoc, findCounties, paginationLine, paginationTail, renderCounty } from "../src/commands/offline.js";
+import { countyDoc, coverageText, findCounties, paginationLine, paginationTail, renderCounty } from "../src/commands/offline.js";
 import { COUNTY_RECHECK_REQUEST_MESSAGE, COUNTY_REQUEST_MESSAGE, NOT_IN_ATLAS_WHY } from "../src/coverage-core.js";
 import { uks } from "./helpers.js";
 
@@ -365,6 +365,7 @@ describe("coverage for a county we do not serve", () => {
       "Checked: 2026-10-17",
       "Next check: 2026-10-24",
       "County office: GIS Division, https://example.gov/gis",
+      "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.",
       "County product: County Data Hub, https://example.gov/data",
       "We recheck counties like this one. A request tells us people want it, but it does not promise we will add it.",
       expect.stringContaining("`uks request-county --fips 17089`"),
@@ -384,6 +385,7 @@ describe("coverage for a county we do not serve", () => {
       "We declined the county's terms.",
       "Checked: 2026-12-15",
       "County office: GIS Department, https://example.gov/gis, gis@example.gov",
+      "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.",
       "For these records, contact the county office above.",
     ]);
     expect(renderCounty(doc)).not.toContain("request-county");
@@ -446,5 +448,15 @@ describe("coverage for a county we do not serve", () => {
     const find = (await uks(["find", "26031", "--json"])).json();
     expect(find.coverage.status).toBe("not-in-atlas");
     expect(find.request).toEqual(find.coverage.request);
+  });
+
+  it("coverageText for a block with no message (an older API): the County office row lists the phone last", () => {
+    const office = { department: "Supervisor of Assessments", url: "https://johnsonil.devnetwedge.com/", email: null, phone: "618-658-8010" };
+    const lines = coverageText({ why: "No public service.", county_office: office }).split("\n");
+    expect(lines.filter((l) => l.startsWith("County office:"))).toEqual([
+      "County office:  Supervisor of Assessments, https://johnsonil.devnetwedge.com/, 618-658-8010",
+    ]);
+    const noPhone = coverageText({ why: "No public service.", county_office: { ...office, phone: null } });
+    expect(noPhone.split("\n")).toContain("County office:  Supervisor of Assessments, https://johnsonil.devnetwedge.com/");
   });
 });
