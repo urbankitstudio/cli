@@ -10,7 +10,7 @@ const login = (tier: string) => `https://urbankitstudio.com/login?plan=${tier}`;
 const FULL = { discovery: true, owner_data: true, bulk: true, radius: true };
 const NO_OWNER = { discovery: true, owner_data: false, bulk: false, radius: false };
 const SALES_NOTE = "Sales-led: the limit is set per contract on the key. Until provisioned it falls back to the free limit.";
-// The trial fields (/plans since 2026-11-22): `trial_daily_limit` is the lower daily limit while a trial runs,
+// The trial fields (/plans since 2026-11-22): `trial_daily_limit` is the lower daily owner-data limit while a trial runs,
 // null when the plan never trials or its trial does not lower the quota; `trial_terms` is TRIAL_CARD_RULE from
 // src/lib/trial-terms.ts, null when the plan never trials. The monorepo's v1-plans-handler test holds these three
 // fields, plan by plan, to what publicPlans() serves.
@@ -26,30 +26,40 @@ export const PLANS = {
   plans: [
     {
       id: "free", name: "Free", retired: false, purchasable: false, sales_led: false,
+      discovery_quota: { limit: 500, window: "day", note: "500 keyed lookup and county calls per UTC day." },
+      owner_data_quota: null,
       price: { usd_per_month: 0 }, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: "500 keyed calls per UTC day." },
       entitlements: NO_OWNER, upgrade_url: null,
     },
     {
       id: "starter", name: "Starter", retired: false, purchasable: true, sales_led: false,
+      discovery_quota: { limit: 1000, window: "day", note: "1,000 keyed lookup and county calls per UTC day, apart from owner data." },
+      owner_data_quota: { limit: 150, window: "month", note: "150 owner-data units per UTC calendar month." },
       price: { usd_per_month: 7 }, trial_days: 7, trial_daily_limit: null, trial_terms: TRIAL_TERMS,
-      quota: { limit: 150, window: "month", note: "150 lookups per UTC calendar month." },
+      quota: { limit: 150, window: "month", note: "150 owner-data units per UTC calendar month." },
       entitlements: FULL, upgrade_url: login("starter"),
     },
     {
       id: "individual", name: "Studio", retired: false, purchasable: true, sales_led: false,
+      discovery_quota: { limit: 2000, window: "day", note: "2,000 keyed lookup and county calls per UTC day, apart from owner data." },
+      owner_data_quota: { limit: 2000, window: "day", note: "2,000 owner-data units per UTC day." },
       price: { usd_per_month: 19 }, trial_days: 7, trial_daily_limit: 500, trial_terms: TRIAL_TERMS,
-      quota: { limit: 2000, window: "day", note: "2,000 lookups per UTC day." },
+      quota: { limit: 2000, window: "day", note: "2,000 owner-data units per UTC day." },
       entitlements: FULL, upgrade_url: login("individual"),
     },
     {
       id: "pro", name: "Pro", retired: false, purchasable: true, sales_led: false,
+      discovery_quota: { limit: 10000, window: "day", note: "10,000 keyed lookup and county calls per UTC day, apart from owner data." },
+      owner_data_quota: { limit: 10000, window: "day", note: "10,000 owner-data units per UTC day." },
       price: { usd_per_month: 149 }, trial_days: 7, trial_daily_limit: 500, trial_terms: TRIAL_TERMS,
-      quota: { limit: 10000, window: "day", note: "10,000 lookups per UTC day." },
+      quota: { limit: 10000, window: "day", note: "10,000 owner-data units per UTC day." },
       entitlements: FULL, upgrade_url: login("pro"),
     },
     {
       id: "payg", name: "Pay-as-you-go", retired: false, purchasable: false, sales_led: false,
+      discovery_quota: { limit: 10000, window: "day", note: "Not a second allowance: the same one counter as `quota`, a 10,000-a-day abuse safety ceiling shared by lookup, county and MCP enrich_address. A billable lookup answer is charged per unit, a county call is not." },
+      owner_data_quota: { limit: 10000, window: "day", note: "Abuse safety ceiling per UTC day, not a product quota: each billable answer is charged per unit." },
       price: { usd_per_unit: 0.05 }, ...NO_TRIAL,
       quota: {
         limit: 10000,
@@ -61,18 +71,24 @@ export const PLANS = {
     },
     {
       id: "dev", name: "Developer", retired: true, purchasable: false, sales_led: false,
+      discovery_quota: { limit: 2000, window: "day", note: "Retired: 2,000 keyed lookup and county calls per UTC day, apart from owner data." },
+      owner_data_quota: { limit: 2000, window: "day", note: "Retired: existing subscribers keep 2,000 owner-data units per UTC day." },
       price: { usd_per_month: 19 }, ...NO_TRIAL,
-      quota: { limit: 2000, window: "day", note: "Retired: existing subscribers keep 2,000 lookups per UTC day." },
+      quota: { limit: 2000, window: "day", note: "Retired: existing subscribers keep 2,000 owner-data units per UTC day." },
       entitlements: FULL, upgrade_url: null,
     },
     {
       id: "team", name: "Team", retired: false, purchasable: false, sales_led: true,
+      discovery_quota: { limit: 500, window: "day", note: "Sales-led: keyed lookup and county calls per UTC day take the contract limit on the key, apart from owner data. Until provisioned it falls back to the free limit." },
+      owner_data_quota: { limit: 500, window: "day", note: SALES_NOTE },
       price: null, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: SALES_NOTE },
       entitlements: FULL, upgrade_url: "https://urbankitstudio.com/enterprise",
     },
     {
       id: "enterprise", name: "Enterprise", retired: false, purchasable: false, sales_led: true,
+      discovery_quota: { limit: 500, window: "day", note: "Sales-led: keyed lookup and county calls per UTC day take the contract limit on the key, apart from owner data. Until provisioned it falls back to the free limit." },
+      owner_data_quota: { limit: 500, window: "day", note: SALES_NOTE },
       price: null, ...NO_TRIAL,
       quota: { limit: 500, window: "day", note: SALES_NOTE },
       entitlements: FULL, upgrade_url: "https://urbankitstudio.com/enterprise",

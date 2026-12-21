@@ -23,21 +23,21 @@ describe("plans", () => {
     expect(f.calls[0]!.headers["user-agent"]).toMatch(/^uks-cli\//);
   });
 
-  it("human output is a table of plan, price, quota, owner data and notes", async () => {
+  it("human output is a table of plan, price, discovery, owner-data quota, owner data and notes", async () => {
     const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
     expect(r.code).toBe(0);
-    expect(r.stdout.split("\n")[0]).toMatch(/^PLAN\s+PRICE\s+QUOTA\s+OWNER DATA\s+NOTES$/);
-    expect(row(r.stdout, "Free")).toMatch(/^Free\s+free\s+500 \/ day\s+no\s+500 keyed calls per UTC day\.$/);
-    expect(row(r.stdout, "Starter")).toMatch(/^Starter\s+\$7\/month\s+150 \/ month\s+yes\s+7-day trial \(terms below\)\. 150 lookups/);
-    expect(row(r.stdout, "Pro")).toMatch(/^Pro\s+\$149\/month\s+10,000 \/ day\s+yes\s+7-day trial/);
+    expect(r.stdout.split("\n")[0]).toMatch(/^PLAN\s+PRICE\s+DISCOVERY\s+OWNER-DATA QUOTA\s+OWNER DATA\s+NOTES$/);
+    expect(row(r.stdout, "Free")).toMatch(/^Free\s+free\s+500 \/ day\s+-\s+no\s+500 keyed calls per UTC day\.$/);
+    expect(row(r.stdout, "Starter")).toMatch(/^Starter\s+\$7\/month\s+1,000 \/ day\s+150 \/ month\s+yes\s+7-day trial \(terms below\)\. 150 owner-data units/);
+    expect(row(r.stdout, "Pro")).toMatch(/^Pro\s+\$149\/month\s+10,000 \/ day\s+10,000 \/ day\s+yes\s+7-day trial/);
     expect(r.stdout).toContain("Docs: https://urbankitstudio.com/developers");
   });
 
   it("a plan that trials prints the limit during the trial beside '7-day trial', and the card rule once under the table", async () => {
     const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
     // Studio and Pro: the trial lowers the daily limit, and the row says to what.
-    expect(row(r.stdout, "Studio")).toMatch(/\s7-day trial \(500 \/ day during the trial; terms below\)\. 2,000 lookups per UTC day\.$/);
-    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial \(500 \/ day during the trial; terms below\)\. 10,000 lookups per UTC day\.$/);
+    expect(row(r.stdout, "Studio")).toMatch(/\s7-day trial \(500 owner-data units \/ day during the trial; terms below\)\. 2,000 owner-data units per UTC day\.$/);
+    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial \(500 owner-data units \/ day during the trial; terms below\)\. 10,000 owner-data units per UTC day\.$/);
     // Starter trials at its own quota (trial_daily_limit null): no limit is printed for it.
     expect(row(r.stdout, "Starter")).not.toContain("during the trial");
     // A plan that never trials prints neither.
@@ -51,11 +51,22 @@ describe("plans", () => {
     expect(lines.indexOf(`Trial terms: ${TRIAL_TERMS}`)).toBeLessThan(lines.findIndex((l) => l.startsWith("Docs: ")));
   });
 
+  it("a server that predates discovery_quota prints '-' for discovery and its quota as the owner-data quota", async () => {
+    const plans = PLANS.plans.map((p) => {
+      const { discovery_quota, owner_data_quota, ...old } = p as Record<string, unknown>;
+      void discovery_quota;
+      void owner_data_quota;
+      return old;
+    });
+    const r = await uks(["plans"], { fetch: fakeFetch({ body: { ...PLANS, plans } }).fetch });
+    expect(row(r.stdout, "Starter")).toMatch(/^Starter\s+\$7\/month\s+-\s+150 \/ month\s+yes/);
+  });
+
   it("the limit printed is the server's number, not one the CLI knows", async () => {
     const plans = PLANS.plans.map((p) => (p.id === "pro" ? { ...p, trial_daily_limit: 1234 } : p));
     const r = await uks(["plans"], { fetch: fakeFetch({ body: { ...PLANS, plans } }).fetch });
-    expect(row(r.stdout, "Pro")).toContain("7-day trial (1,234 / day during the trial; terms below)");
-    expect(row(r.stdout, "Studio")).toContain("7-day trial (500 / day during the trial; terms below)");
+    expect(row(r.stdout, "Pro")).toContain("7-day trial (1,234 owner-data units / day during the trial; terms below)");
+    expect(row(r.stdout, "Studio")).toContain("7-day trial (500 owner-data units / day during the trial; terms below)");
   });
 
   it("a server that sends neither trial field prints the trial as before, with no terms line", async () => {
@@ -66,15 +77,15 @@ describe("plans", () => {
       return rest;
     });
     const r = await uks(["plans"], { fetch: fakeFetch({ body: { ...PLANS, plans } }).fetch });
-    expect(row(r.stdout, "Starter")).toMatch(/\s7-day trial\. 150 lookups/);
-    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial\. 10,000 lookups/);
+    expect(row(r.stdout, "Starter")).toMatch(/\s7-day trial\. 150 owner-data units/);
+    expect(row(r.stdout, "Pro")).toMatch(/\s7-day trial\. 10,000 owner-data units/);
     expect(r.stdout).not.toContain("Trial terms:");
     expect(r.stdout).not.toContain("terms below");
   });
 
   it("pay-as-you-go: owner data is MCP only, and with its flag off it is not open for self-serve", async () => {
     const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
-    expect(row(r.stdout, "Pay-as-you-go")).toMatch(/^Pay-as-you-go\s+\$0\.05\/unit\s+10,000 \/ day\s+MCP only\s+not open for self-serve yet\./);
+    expect(row(r.stdout, "Pay-as-you-go")).toMatch(/^Pay-as-you-go\s+\$0\.05\/unit\s+10,000 \/ day\s+10,000 \/ day\s+MCP only\s+not open for self-serve yet\./);
   });
 
   it("the free plan, though not purchasable, is not flagged as closed", async () => {
@@ -85,13 +96,13 @@ describe("plans", () => {
   it("sales-led plans: price null reads 'contact sales' and the note carries the sales link", async () => {
     const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
     for (const name of ["Team", "Enterprise"]) {
-      expect(row(r.stdout, name)).toMatch(new RegExp(`^${name}\\s+contact sales\\s+500 / day\\s+yes\\s+sales-led: https://urbankitstudio\\.com/enterprise\\.`));
+      expect(row(r.stdout, name)).toMatch(new RegExp(`^${name}\\s+contact sales\\s+500 / day\\s+500 / day\\s+yes\\s+sales-led: https://urbankitstudio\\.com/enterprise\\.`));
     }
   });
 
   it("a retired plan says so", async () => {
     const r = await uks(["plans"], { fetch: fakeFetch({ body: PLANS }).fetch });
-    expect(row(r.stdout, "Developer")).toMatch(/^Developer\s+\$19\/month\s+2,000 \/ day\s+yes\s+retired\./);
+    expect(row(r.stdout, "Developer")).toMatch(/^Developer\s+\$19\/month\s+2,000 \/ day\s+2,000 \/ day\s+yes\s+retired\./);
   });
 
   it("a null price on a plan that is not sales-led reads '-'", async () => {

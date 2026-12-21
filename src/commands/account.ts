@@ -24,14 +24,14 @@ function planStatus(p: Record<string, unknown>): string | undefined {
 
 /**
  * A plan's trial, with the two things `trial_days` alone leaves out: the lower
- * daily limit while the trial runs (`trial_daily_limit`) and that the trial has
+ * daily owner-data limit while the trial runs (`trial_daily_limit`) and that the trial has
  * terms (`trial_terms`, printed once under the table). Both are the server's
  * number and sentence; a server that sends neither prints as before.
  */
 function trialNote(p: Record<string, unknown>): string | undefined {
   if (typeof p.trial_days !== "number" || p.trial_days <= 0) return undefined;
   const extras: string[] = [];
-  if (typeof p.trial_daily_limit === "number") extras.push(`${num(p.trial_daily_limit)} / day during the trial`);
+  if (typeof p.trial_daily_limit === "number") extras.push(`${num(p.trial_daily_limit)} owner-data units / day during the trial`);
   if (str(p.trial_terms)) extras.push("terms below");
   return `${p.trial_days}-day trial${extras.length ? ` (${extras.join("; ")})` : ""}`;
 }
@@ -43,6 +43,10 @@ export async function plansCommand(ctx: Context): Promise<number> {
     const rows = arr(body.plans).map((p) => {
       const quota = obj(p.quota) ?? {};
       const ent = obj(p.entitlements) ?? {};
+      // Discovery (lookup and county) and owner data are separate limits. A server
+      // that predates owner_data_quota sends only `quota`, which then is that limit.
+      const discovery = obj(p.discovery_quota);
+      const owner = "owner_data_quota" in p ? obj(p.owner_data_quota) : quota;
       const notes: string[] = [];
       const status = planStatus(p);
       if (status) notes.push(status);
@@ -52,12 +56,13 @@ export async function plansCommand(ctx: Context): Promise<number> {
       return [
         str(p.name) ?? str(p.id) ?? "?",
         p.price === null ? (p.sales_led === true ? "contact sales" : "-") : formatPrice(p.price),
-        quotaText(quota.limit, quota.window),
+        discovery ? quotaText(discovery.limit, discovery.window) : "-",
+        owner ? quotaText(owner.limit, owner.window) : "-",
         ownerData(ent.owner_data),
         notes.join(". "),
       ];
     });
-    const lines = [table(["PLAN", "PRICE", "QUOTA", "OWNER DATA", "NOTES"], rows)];
+    const lines = [table(["PLAN", "PRICE", "DISCOVERY", "OWNER-DATA QUOTA", "OWNER DATA", "NOTES"], rows)];
     // Each distinct rule once, in the server's own sentence.
     const terms = new Set(arr(body.plans).map((p) => str(p.trial_terms)).filter((t): t is string => !!t));
     for (const t of terms) lines.push("", `Trial terms: ${t}`);

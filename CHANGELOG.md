@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `uks plans` prints two limits where it printed one `QUOTA`: `DISCOVERY` (keyed `lookup` and county calls per UTC
+  day, from the server's new `discovery_quota`) and `OWNER-DATA QUOTA` (`owner_data_quota`, `-` on Free). The
+  hosted API stopped charging keyed lookups to the plan quota: Starter now gets 1,000 lookups a day and keeps its 150
+  owner-data units a month apart. Against an older server the CLI prints `-` for discovery and `quota` as before.
+- `uks lookup --help` and the README's `unbilled-limit` row state the new limits.
+- A Starter, Studio or Pro trial now gets the plan's full daily discovery limit; only owner data stays capped at
+  500 a day until the first paid invoice. `uks plans` labels the trial limit as owner data:
+  `7-day trial (500 owner-data units / day during the trial; terms below)`, and the README's lookup row drops the
+  old 500-during-a-trial discovery figure.
+
 - The CLI's copies of the coverage and access cores (synced from `@urbankitstudio/atlas` 0.9.29): `uks county` for a
   county the atlas records without an endpoint prints the county office's phone on the `County office:` line, when the
   record has one, and the line after it, "You can ask this office to publish a public parcel map service or to let

@@ -74,8 +74,10 @@ uks --version
   and no paging parameters; it returns at most that many rows and sets `exceededTransferLimit` when more
   match, so narrow the `where` clause or the geometry instead of asking for a second page. `search_note`
   spells this out, and the human output adds a `Pagination` row.
-- **lookup** works without a key at the anonymous per-IP limit. With a key, the key's quota applies and each
-  call counts one unit, except a call for a county we do not serve (one the atlas lacks, or one with no public
+- **lookup** works without a key at the anonymous per-IP limit. With a key on a plan, each call counts against the
+  plan's daily discovery limit (500 on Free, 1,000 on Starter, 2,000 on Studio, 10,000 on Pro; the same during a
+  trial) and never draws the owner-data quota. A pay-as-you-go key pays per billable answer: each call counts
+  one unit, except a call for a county we do not serve (one the atlas lacks, or one with no public
   parcel endpoint), a call that fails on our side (a 5xx answer), and a call for a county whose own server our
   liveness probe reads as down, whose unit is credited back, best-effort. A miss (`matched: false`) or a county the atlas lacks
   (`atlas_indexed: false`) is a normal answer, exit 0. Each endpoint in the answer carries the same `pagination`,
@@ -138,8 +140,8 @@ A 429 carries one of four `error` strings:
 | `error` | From | Meaning |
 |---|---|---|
 | `rate-limited` | `whoami`, `usage`, `request-county` | The per-IP limit (60 per minute on the account routes, 5 per hour for county requests). Not your quota. |
-| `rate_limited` | `lookup` | The key's quota, the anonymous per-IP limit without a key, or too many rejected keys from your network (600 distinct well-formed keys in 10 minutes that matched no live key, such as revoked ones; a repeated key counts once; a malformed key never counts; refused before the key is checked, though a key accepted in the last day is still checked). |
-| `unbilled-limit` | `lookup` | Your account, all its keys together and its `enrich_address` calls on the hosted MCP server, made as many lookups today that charged nothing (such as addresses in counties we do not serve) as its cap: 500 on Free, 150 on Starter, 2,000 on Studio, 10,000 on Pro and pay-as-you-go. A charged call never counts, nor does an upstream outage (a 502, 503 or 504; a 500 counts), a pay-as-you-go answer for a served county from a stale cached geocode, or a pay-as-you-go 402 `usage_not_recorded` other than one whose `op` token was minted for another address or another tool. Lookups on the account pause until 00:00 UTC. Not your quota, and not billed. |
+| `rate_limited` | `lookup` | The key's daily discovery limit, the anonymous per-IP limit without a key, or too many rejected keys from your network (600 distinct well-formed keys in 10 minutes that matched no live key, such as revoked ones; a repeated key counts once; a malformed key never counts; refused before the key is checked, though a key accepted in the last day is still checked). |
+| `unbilled-limit` | `lookup` | Your account, all its keys together, made as many lookups today that charged nothing (such as addresses in counties we do not serve) as its cap. On a plan or Free key the cap is the account's daily discovery limit (500 on Free, 1,000 on Starter, 2,000 on Studio, 10,000 on Pro) and counts REST lookups alone; the hosted MCP server's `enrich_address` has its own cap at the owner-data limit (150 on Starter). On pay-as-you-go the cap is 10,000 and REST lookups share it with `enrich_address`. A served answer never counts, nor does a charged call, nor an upstream outage (a 502, 503 or 504; a 500 counts), a pay-as-you-go answer for a served county from a stale cached geocode, or a pay-as-you-go 402 `usage_not_recorded` other than one whose `op` token was minted for another address or another tool. Lookups on the account pause until 00:00 UTC. Not your quota, and not billed. |
 | `request-budget` | `request-county` | The daily budget for county requests is spent. The request was not stored. |
 
 The reset time goes to stderr and, with `--json`, into the error document as `reset_at`,
