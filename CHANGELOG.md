@@ -15,7 +15,8 @@
 - The CLI's copies of the coverage and access cores (synced from `@urbankitstudio/atlas` 0.9.29): `uks county` for a
   county the atlas records without an endpoint prints the county office's phone on the `County office:` line, when the
   record has one, and the line after it, "You can ask this office to publish a public parcel map service or to let
-  UrbanKit Studio use its parcel data." `--json` `coverage.county_office` gains `phone`. The dependency range is still
+  UrbanKit Studio use its parcel data." A record that sets `coverage.requestable: false` gets the office without that
+  line. `--json` `coverage.county_office` gains `phone`. The dependency range is still
   `@urbankitstudio/atlas` ^0.9.25, which an install resolves to 0.9.29 once that is on npm, so the five records added
   in 0.9.29 reach `uks county` then.
 - `lookup` on a paused county: the `County office` row lists the phone when the answer carries one, and a new

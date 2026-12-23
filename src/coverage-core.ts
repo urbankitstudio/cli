@@ -51,9 +51,10 @@ export interface CountyCoverage {
   recheck?: string;
   countyProduct?: CountyProduct;
   /**
-   * Set false when a request cannot change our answer (we declined the county's terms): every surface then points to
-   * the county office and offers no request. Omitted means requests are offered. Only `false` is valid, and only on a
-   * record with no endpoint and a county office to point to.
+   * Set false when a request cannot change our answer (we declined the county's terms, or the county refused us): every
+   * surface then points to the county office and offers no request, and the coverage text leaves out COUNTY_OFFICE_ASK.
+   * Omitted means requests are offered. Only `false` is valid, and only on a record with no endpoint and a county office
+   * to point to.
    */
   requestable?: false;
 }
@@ -343,7 +344,9 @@ export type CoverageTextInput = Pick<
 
 /**
  * What a person can ask the county office for, the line after the office in
- * the answer for a county the atlas records and cannot serve.
+ * the answer for a county the atlas records and cannot serve. A record with
+ * `requestable: false` leaves it out: the county refused us, or we declined its
+ * terms, so this line must not send people to ask on our behalf.
  */
 export const COUNTY_OFFICE_ASK =
   "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.";
@@ -356,8 +359,9 @@ const RECHECK_LINE =
 
 /**
  * The coverage block as text: why, when we checked and when we check next, the
- * county's own office (and, for a county the atlas records, what to ask it),
- * its product, and how to request the county, one point per line. The text
+ * county's own office (and, for a county the atlas records and has not marked
+ * `requestable: false`, what to ask it), its product, and how to request the
+ * county, one point per line. The text
  * surfaces (the stdio MCP server, the `uks` CLI, the hosted MCP) print it
  * verbatim, and the block carries it as `message`. The request line quotes the
  * body and URL from the block, so the text and the JSON never disagree.
@@ -372,7 +376,7 @@ export function coverageAnswerText(block: CoverageTextInput): string {
         .join(", ")
     : "";
   if (office) lines.push(`County office: ${office}`);
-  if (office && block.status === "no-public-data") lines.push(COUNTY_OFFICE_ASK);
+  if (office && block.status === "no-public-data" && block.requestable !== false) lines.push(COUNTY_OFFICE_ASK);
   if (block.county_product) lines.push(`County product: ${block.county_product.name}, ${block.county_product.url}`);
   if (block.requestable === false) {
     lines.push("For these records, contact the county office above.");

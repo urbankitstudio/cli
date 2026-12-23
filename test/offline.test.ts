@@ -385,7 +385,6 @@ describe("coverage for a county we do not serve", () => {
       "We declined the county's terms.",
       "Checked: 2026-12-15",
       "County office: GIS Department, https://example.gov/gis, gis@example.gov",
-      "You can ask this office to publish a public parcel map service or to let UrbanKit Studio use its parcel data.",
       "For these records, contact the county office above.",
     ]);
     expect(renderCounty(doc)).not.toContain("request-county");
@@ -413,6 +412,7 @@ describe("coverage for a county we do not serve", () => {
     expect(doc.request).toBeNull();
     const human = await uks(["county", "georgia", "coweta-county"]);
     expect(human.stdout).toContain("For these records, contact the county office above.");
+    expect(human.stdout).not.toContain("You can ask this office");
     expect(human.stdout).not.toContain("request-county");
   });
 
@@ -424,6 +424,7 @@ describe("coverage for a county we do not serve", () => {
     const human = (await uks(["county", "south-carolina", "charleston-county"])).stdout;
     expect(human).toContain(doc.coverage.why);
     expect(human).toContain("For these records, contact the county office above.");
+    expect(human).not.toContain("You can ask this office");
     expect(human).not.toContain("request-county");
   });
 
