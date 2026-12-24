@@ -15,7 +15,7 @@ const SALES_NOTE = "Sales-led: the limit is set per contract on the key. Until p
 // src/lib/trial-terms.ts, null when the plan never trials. The monorepo's v1-plans-handler test holds these three
 // fields, plan by plan, to what publicPlans() serves.
 export const TRIAL_TERMS =
-  "The trial takes a credit or debit card only, and each card gets one free trial in any 12 months: if the card you enter has already started a free trial with us in that time, or we cannot identify it, we cancel the new trial and you are not charged.";
+  "The trial takes a credit or debit card only, and there is one free trial per person in any 12 months: if the card or the billing address you enter has already had a free trial with us in that time, or we can check neither, your plan starts the day you subscribe, without a trial, and you are charged that day.";
 const NO_TRIAL = { trial_days: null, trial_daily_limit: null, trial_terms: null };
 
 /** GET /api/v1/plans with ENABLE_PAYG off (publicPlans({ paygEnabled: false })). */
